@@ -146,9 +146,23 @@ func (c *CaveatSet) DecodeMsgpack(dec *msgpack.Decoder) error {
 			return err
 		}
 
+		if err := validateDecodedCaveat(cav); err != nil {
+			return err
+		}
+
 		c.Caveats = append(c.Caveats, cav)
 	}
 
+	return nil
+}
+
+func validateDecodedCaveat(cav Caveat) error {
+	if cav == nil {
+		return fmt.Errorf("%w: missing caveat body", ErrBadCaveat)
+	}
+	if wrapper, ok := cav.(WrapperCaveat); ok && wrapper.Unwrap() == nil {
+		return fmt.Errorf("%w: %s missing nested caveat set", ErrBadCaveat, cav.Name())
+	}
 	return nil
 }
 
@@ -188,10 +202,14 @@ func (c *CaveatSet) UnmarshalJSON(b []byte) error {
 	for i := range jcavs {
 		t := caveatTypeFromString(jcavs[i].Type)
 
-		c.Caveats[i] = typeToCaveat(t)
-		if err := json.Unmarshal(jcavs[i].Body, &c.Caveats[i]); err != nil {
+		cav := typeToCaveat(t)
+		if err := json.Unmarshal(jcavs[i].Body, &cav); err != nil {
 			return err
 		}
+		if err := validateDecodedCaveat(cav); err != nil {
+			return err
+		}
+		c.Caveats[i] = cav
 	}
 
 	return nil
