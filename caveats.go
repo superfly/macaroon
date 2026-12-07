@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"time"
 
 	msgpack "github.com/vmihailenco/msgpack/v5"
@@ -131,13 +132,35 @@ func (c *UnregisteredCaveat) UnmarshalMsgpack(data []byte) error {
 	defer msgpack.PutDecoder(dec)
 
 	dec.Reset(bytes.NewReader(data))
-	dec.SetMapDecoder(func(d *msgpack.Decoder) (interface{}, error) {
-		return d.DecodeUntypedMap()
-	})
+	dec.SetMapDecoder(decodeComparableMap)
 
 	c.RawMsgpack = data
 
 	return dec.Decode(&c.Body)
+}
+
+func decodeComparableMap(dec *msgpack.Decoder) (interface{}, error) {
+	n, err := dec.DecodeMapLen()
+	if err != nil || n < 0 {
+		return nil, err
+	}
+
+	m := make(map[interface{}]interface{})
+	for range n {
+		key, err := dec.DecodeInterface()
+		if err != nil {
+			return nil, err
+		}
+		if typ := reflect.TypeOf(key); typ != nil && !typ.Comparable() {
+			return nil, fmt.Errorf("msgpack: unsupported map key: %s", typ)
+		}
+		value, err := dec.DecodeInterface()
+		if err != nil {
+			return nil, err
+		}
+		m[key] = value
+	}
+	return m, nil
 }
 
 func (c UnregisteredCaveat) MarshalJSON() ([]byte, error) {

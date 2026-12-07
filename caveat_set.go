@@ -82,13 +82,20 @@ func (c *CaveatSet) validateAccess(access Access) error {
 // GetCaveats gets any caveats of type T, including those nested within
 // IfPresent caveats.
 func GetCaveats[T Caveat](c *CaveatSet) (ret []T) {
+	if c == nil {
+		return nil
+	}
 	for _, cav := range c.Caveats {
 		if typed, ok := cav.(T); ok {
 			ret = append(ret, typed)
 		}
 
 		if wc, isWrapper := cav.(WrapperCaveat); isWrapper {
-			ret = append(ret, GetCaveats[T](wc.Unwrap())...)
+			wrapped := wc.Unwrap()
+			if wrapped == nil || len(wrapped.Caveats) == 0 {
+				continue
+			}
+			ret = append(ret, GetCaveats[T](wrapped)...)
 		}
 	}
 	return ret
@@ -146,9 +153,26 @@ func (c *CaveatSet) DecodeMsgpack(dec *msgpack.Decoder) error {
 			return err
 		}
 
+		if err := validateDecodedCaveat(cav); err != nil {
+			return err
+		}
+
 		c.Caveats = append(c.Caveats, cav)
 	}
 
+	return nil
+}
+
+func validateDecodedCaveat(cav Caveat) error {
+	if cav == nil {
+		return fmt.Errorf("%w: missing caveat body", ErrBadCaveat)
+	}
+	if wrapper, ok := cav.(WrapperCaveat); ok {
+		wrapped := wrapper.Unwrap()
+		if wrapped == nil || len(wrapped.Caveats) == 0 {
+			return fmt.Errorf("%w: %s has empty nested caveat set", ErrBadCaveat, cav.Name())
+		}
+	}
 	return nil
 }
 
@@ -188,10 +212,14 @@ func (c *CaveatSet) UnmarshalJSON(b []byte) error {
 	for i := range jcavs {
 		t := caveatTypeFromString(jcavs[i].Type)
 
-		c.Caveats[i] = typeToCaveat(t)
-		if err := json.Unmarshal(jcavs[i].Body, &c.Caveats[i]); err != nil {
+		cav := typeToCaveat(t)
+		if err := json.Unmarshal(jcavs[i].Body, &cav); err != nil {
 			return err
 		}
+		if err := validateDecodedCaveat(cav); err != nil {
+			return err
+		}
+		c.Caveats[i] = cav
 	}
 
 	return nil
