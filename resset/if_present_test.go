@@ -73,26 +73,25 @@ func TestIfPresentRejectsMissingNestedSet(t *testing.T) {
 	}
 }
 
-func TestIfPresentRejectsEmptyNestedSet(t *testing.T) {
+func TestIfPresentAllowsEmptyNestedSet(t *testing.T) {
 	cs := macaroon.NewCaveatSet(&IfPresent{
 		Ifs:  macaroon.NewCaveatSet(),
 		Else: ActionRead,
 	})
 
 	decoded, err := cs.Clone()
-	if decoded != nil || !errors.Is(err, macaroon.ErrBadCaveat) || !errors.Is(err, macaroon.ErrUnauthorized) {
-		t.Fatalf("expected unauthorized bad caveat, got set %v, error %v", decoded, err)
-	}
+	assert.NoError(t, err)
+	assert.Equal(t, 0, len(macaroon.GetCaveats[*IfPresent](decoded)[0].Ifs.Caveats))
+	assert.NoError(t, decoded.Validate(&testAccess{Action: ActionRead}))
+	assert.True(t, errors.Is(decoded.Validate(&testAccess{Action: ActionWrite}), ErrUnauthorizedForAction))
 
 	data, err := json.Marshal(cs)
 	assert.NoError(t, err)
-	err = json.Unmarshal(data, new(macaroon.CaveatSet))
-	assert.True(t, errors.Is(err, macaroon.ErrBadCaveat))
-	assert.True(t, errors.Is(err, macaroon.ErrUnauthorized))
-
-	err = cs.Validate(&testAccess{Action: ActionRead})
-	assert.True(t, errors.Is(err, macaroon.ErrBadCaveat))
-	assert.True(t, errors.Is(err, macaroon.ErrUnauthorized))
+	decoded = new(macaroon.CaveatSet)
+	assert.NoError(t, json.Unmarshal(data, decoded))
+	assert.Equal(t, 0, len(macaroon.GetCaveats[*IfPresent](decoded)[0].Ifs.Caveats))
+	assert.NoError(t, decoded.Validate(&testAccess{Action: ActionRead}))
+	assert.True(t, errors.Is(decoded.Validate(&testAccess{Action: ActionWrite}), ErrUnauthorizedForAction))
 }
 
 func TestIfPresentRejectsNullBody(t *testing.T) {

@@ -32,8 +32,8 @@ func (c *IfPresent) Prohibits(a macaroon.Access) error {
 	if !ok {
 		return macaroon.ErrInvalidAccess
 	}
-	if c.Ifs == nil || len(c.Ifs.Caveats) == 0 {
-		return fmt.Errorf("%w: %s has empty nested caveat set", macaroon.ErrBadCaveat, c.Name())
+	if c.Ifs == nil {
+		return fmt.Errorf("%w: %s has missing nested caveat set", macaroon.ErrBadCaveat, c.Name())
 	}
 
 	var (

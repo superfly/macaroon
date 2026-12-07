@@ -92,7 +92,7 @@ func GetCaveats[T Caveat](c *CaveatSet) (ret []T) {
 
 		if wc, isWrapper := cav.(WrapperCaveat); isWrapper {
 			wrapped := wc.Unwrap()
-			if wrapped == nil || len(wrapped.Caveats) == 0 {
+			if wrapped == nil {
 				continue
 			}
 			ret = append(ret, GetCaveats[T](wrapped)...)
@@ -169,8 +169,8 @@ func validateDecodedCaveat(cav Caveat) error {
 	}
 	if wrapper, ok := cav.(WrapperCaveat); ok {
 		wrapped := wrapper.Unwrap()
-		if wrapped == nil || len(wrapped.Caveats) == 0 {
-			return fmt.Errorf("%w: %s has empty nested caveat set", ErrBadCaveat, cav.Name())
+		if wrapped == nil {
+			return fmt.Errorf("%w: %s has missing nested caveat set", ErrBadCaveat, cav.Name())
 		}
 	}
 	return nil
