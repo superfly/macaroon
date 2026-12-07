@@ -241,6 +241,12 @@ func TestUnregisteredCaveatMsgpack(t *testing.T) {
 	assert.Equal(t, c, mucs[0])
 }
 
+func TestUnregisteredCaveatRejectsUnhashableMapKey(t *testing.T) {
+	// Caveat set containing an unknown caveat whose body is a map keyed by an array.
+	_, err := DecodeCaveats([]byte{0x92, 0xcd, 0xff, 0xff, 0x81, 0x90, 0xc0})
+	assert.Error(t, err)
+}
+
 func ptr[T any](t T) *T {
 	return &t
 }

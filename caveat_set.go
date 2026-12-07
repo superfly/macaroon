@@ -82,13 +82,20 @@ func (c *CaveatSet) validateAccess(access Access) error {
 // GetCaveats gets any caveats of type T, including those nested within
 // IfPresent caveats.
 func GetCaveats[T Caveat](c *CaveatSet) (ret []T) {
+	if c == nil {
+		return nil
+	}
 	for _, cav := range c.Caveats {
 		if typed, ok := cav.(T); ok {
 			ret = append(ret, typed)
 		}
 
 		if wc, isWrapper := cav.(WrapperCaveat); isWrapper {
-			ret = append(ret, GetCaveats[T](wc.Unwrap())...)
+			wrapped := wc.Unwrap()
+			if wrapped == nil || len(wrapped.Caveats) == 0 {
+				continue
+			}
+			ret = append(ret, GetCaveats[T](wrapped)...)
 		}
 	}
 	return ret
@@ -160,8 +167,11 @@ func validateDecodedCaveat(cav Caveat) error {
 	if cav == nil {
 		return fmt.Errorf("%w: missing caveat body", ErrBadCaveat)
 	}
-	if wrapper, ok := cav.(WrapperCaveat); ok && wrapper.Unwrap() == nil {
-		return fmt.Errorf("%w: %s missing nested caveat set", ErrBadCaveat, cav.Name())
+	if wrapper, ok := cav.(WrapperCaveat); ok {
+		wrapped := wrapper.Unwrap()
+		if wrapped == nil || len(wrapped.Caveats) == 0 {
+			return fmt.Errorf("%w: %s has empty nested caveat set", ErrBadCaveat, cav.Name())
+		}
 	}
 	return nil
 }

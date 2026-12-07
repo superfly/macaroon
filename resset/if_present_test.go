@@ -73,27 +73,26 @@ func TestIfPresentRejectsMissingNestedSet(t *testing.T) {
 	}
 }
 
-func TestIfPresentAllowsEmptyNestedSet(t *testing.T) {
+func TestIfPresentRejectsEmptyNestedSet(t *testing.T) {
 	cs := macaroon.NewCaveatSet(&IfPresent{
 		Ifs:  macaroon.NewCaveatSet(),
 		Else: ActionRead,
 	})
 
-	msgpackDecoded, err := cs.Clone()
-	assert.NoError(t, err)
+	decoded, err := cs.Clone()
+	if decoded != nil || !errors.Is(err, macaroon.ErrBadCaveat) || !errors.Is(err, macaroon.ErrUnauthorized) {
+		t.Fatalf("expected unauthorized bad caveat, got set %v, error %v", decoded, err)
+	}
 
 	data, err := json.Marshal(cs)
 	assert.NoError(t, err)
-	jsonDecoded := new(macaroon.CaveatSet)
-	assert.NoError(t, json.Unmarshal(data, jsonDecoded))
+	err = json.Unmarshal(data, new(macaroon.CaveatSet))
+	assert.True(t, errors.Is(err, macaroon.ErrBadCaveat))
+	assert.True(t, errors.Is(err, macaroon.ErrUnauthorized))
 
-	for _, decoded := range []*macaroon.CaveatSet{msgpackDecoded, jsonDecoded} {
-		wrapper := decoded.Caveats[0].(*IfPresent)
-		assert.NotZero(t, wrapper.Ifs)
-		assert.Equal(t, 0, len(wrapper.Ifs.Caveats))
-		assert.NoError(t, decoded.Validate(&testAccess{Action: ActionRead}))
-		assert.True(t, errors.Is(decoded.Validate(&testAccess{Action: ActionWrite}), ErrUnauthorizedForAction))
-	}
+	err = cs.Validate(&testAccess{Action: ActionRead})
+	assert.True(t, errors.Is(err, macaroon.ErrBadCaveat))
+	assert.True(t, errors.Is(err, macaroon.ErrUnauthorized))
 }
 
 func TestIfPresentRejectsNullBody(t *testing.T) {
@@ -101,4 +100,44 @@ func TestIfPresentRejectsNullBody(t *testing.T) {
 	err := json.Unmarshal([]byte(`[{"type":"IfPresent","body":null}]`), &decoded)
 	assert.True(t, errors.Is(err, macaroon.ErrBadCaveat))
 	assert.True(t, errors.Is(err, macaroon.ErrUnauthorized))
+}
+
+func FuzzCaveatSetDecodeAndTraverse(f *testing.F) {
+	for _, cs := range []*macaroon.CaveatSet{
+		macaroon.NewCaveatSet(&IfPresent{}),
+		macaroon.NewCaveatSet(&IfPresent{Ifs: macaroon.NewCaveatSet()}),
+		macaroon.NewCaveatSet(&IfPresent{Ifs: macaroon.NewCaveatSet(&IfPresent{})}),
+		macaroon.NewCaveatSet(&IfPresent{Ifs: macaroon.NewCaveatSet(cavChild(ActionRead, 1))}),
+	} {
+		msgpackData, err := cs.MarshalMsgpack()
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(uint8(0), msgpackData)
+
+		jsonData, err := json.Marshal(cs)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(uint8(1), jsonData)
+	}
+
+	f.Fuzz(func(t *testing.T, encoding uint8, data []byte) {
+		var (
+			cs  *macaroon.CaveatSet
+			err error
+		)
+		if encoding%2 == 0 {
+			cs, err = macaroon.DecodeCaveats(data)
+		} else {
+			cs = new(macaroon.CaveatSet)
+			err = json.Unmarshal(data, cs)
+		}
+		if err != nil {
+			return
+		}
+
+		_ = macaroon.GetCaveats[*IfPresent](cs)
+		_ = cs.Validate(&testAccess{Action: ActionRead})
+	})
 }
