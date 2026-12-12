@@ -14,14 +14,15 @@ import (
 )
 
 const (
-	CavConfineUser          = macaroon.CavAuthConfineUser
-	CavConfineOrganization  = macaroon.CavAuthConfineOrganization
-	CavConfineGoogleHD      = macaroon.CavAuthConfineGoogleHD
-	CavConfineGitHubOrg     = macaroon.CavAuthConfineGitHubOrg
-	CavMaxValidity          = macaroon.CavAuthMaxValidity
-	AttestationFlyioUserID  = macaroon.AttestationAuthFlyioUserID
-	AttestationGitHubUserID = macaroon.AttestationAuthGitHubUserID
-	AttestationGoogleUserID = macaroon.AttestationAuthGoogleUserID
+	CavConfineUser               = macaroon.CavAuthConfineUser
+	CavConfineOrganization       = macaroon.CavAuthConfineOrganization
+	CavConfineGoogleHD           = macaroon.CavAuthConfineGoogleHD
+	CavConfineGitHubOrg          = macaroon.CavAuthConfineGitHubOrg
+	CavMaxValidity               = macaroon.CavAuthMaxValidity
+	CavConfineWorkOSOrganization = macaroon.CavAuthConfineWorkOSOrganization
+	AttestationFlyioUserID       = macaroon.AttestationAuthFlyioUserID
+	AttestationGitHubUserID      = macaroon.AttestationAuthGitHubUserID
+	AttestationGoogleUserID      = macaroon.AttestationAuthGoogleUserID
 )
 
 // ConfineOrganization is a requirement placed on 3P caveats, requiring that the
@@ -153,6 +154,39 @@ func (c *ConfineGitHubOrg) Prohibits(a macaroon.Access) error {
 // implements error
 func (c *ConfineGitHubOrg) Error() string {
 	return fmt.Sprintf("must authenticate with GitHub account with access to organization %d", uint64(*c))
+}
+
+// ConfineWorkOSOrganization is satisfied by a single sign-on through the
+// identity provider of a WorkOS organization, identified by its WorkOS id
+// (org_...). The discharge service checks the organization_id of the WorkOS
+// profile that the sign-in returns.
+type ConfineWorkOSOrganization string
+
+func RequireWorkOSOrganization(id string) *ConfineWorkOSOrganization {
+	return (*ConfineWorkOSOrganization)(&id)
+}
+
+func init() { macaroon.RegisterCaveatType(new(ConfineWorkOSOrganization)) }
+func (c *ConfineWorkOSOrganization) CaveatType() macaroon.CaveatType {
+	return CavConfineWorkOSOrganization
+}
+func (c *ConfineWorkOSOrganization) Name() string { return "ConfineWorkOSOrganization" }
+
+func (c *ConfineWorkOSOrganization) Prohibits(a macaroon.Access) error {
+	switch dr, isDR := a.(*DischargeRequest); {
+	case !isDR:
+		return macaroon.ErrInvalidAccess
+	case len(dr.WorkOS) == 0:
+		return c
+	case !slices.Contains(dr.WorkOSOrganizationIDs(), string(*c)):
+		return fmt.Errorf("%w (got %v)", c, dr.WorkOSOrganizationIDs())
+	default:
+		return nil
+	}
+}
+
+func (c *ConfineWorkOSOrganization) Error() string {
+	return fmt.Sprintf("must authenticate through single sign-on for WorkOS organization %s", string(*c))
 }
 
 // Implements macaroon.Caveat. Limits the validity window length (seconds) of
