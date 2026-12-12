@@ -11,6 +11,7 @@ type DischargeRequest struct {
 	Flyio  []*FlyioAuth
 	Google []*GoogleAuth
 	GitHub []*GitHubAuth
+	WorkOS []*WorkOSAuth
 	Expiry time.Time
 }
 
@@ -57,6 +58,14 @@ func (a *DischargeRequest) GitHubOrgIDs() []uint64 {
 	return maps.Keys(m)
 }
 
+func (a *DischargeRequest) WorkOSOrganizationIDs() []string {
+	m := map[string]struct{}{}
+	for _, w := range a.WorkOS {
+		m[w.OrganizationID] = struct{}{}
+	}
+	return maps.Keys(m)
+}
+
 type FlyioAuth struct {
 	UserID          uint64
 	OrganizationIDs []uint64
@@ -72,4 +81,12 @@ type GitHubAuth struct {
 	OrgIDs []uint64
 	UserID uint64
 	Login  string
+}
+
+// WorkOSAuth is a single sign-on through WorkOS: the WorkOS profile's
+// organization, its own id (prof_...) and its email.
+type WorkOSAuth struct {
+	OrganizationID string
+	ProfileID      string
+	Email          string
 }
