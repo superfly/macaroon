@@ -67,6 +67,10 @@ func TestConfineWorkOSOrganization(t *testing.T) {
 		assert.True(t, errors.As(err, &got))
 		assert.Equal(t, cav, got)
 	}
+
+	// A caveat naming no organization matches no sign-in, even one recorded
+	// without an organization.
+	assert.True(t, errors.Is(RequireWorkOSOrganization("").Prohibits(signedIn("")), macaroon.ErrBadCaveat))
 }
 
 func ptr[T any](t T) *T {
