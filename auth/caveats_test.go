@@ -57,6 +57,35 @@ func TestMaxValidityProhibits(t *testing.T) {
 	}
 }
 
+func TestGetMaxValidity(t *testing.T) {
+	const maxSeconds = MaxValidity(math.MaxInt64 / time.Second)
+	for _, tc := range []struct {
+		name    string
+		limits  []MaxValidity
+		want    time.Duration
+		present bool
+	}{
+		{"absent", nil, math.MaxInt64, false},
+		{"zero", []MaxValidity{0}, 0, true},
+		{"shortest", []MaxValidity{120, 60, 90}, time.Minute, true},
+		{"largest valid", []MaxValidity{maxSeconds}, time.Duration(maxSeconds) * time.Second, true},
+		{"first overflow", []MaxValidity{maxSeconds + 1}, 0, true},
+		{"legacy minute", []MaxValidity{MaxValidity(time.Minute)}, 0, true},
+		{"overflow with valid limit", []MaxValidity{60, MaxValidity(time.Minute)}, 0, true},
+		{"max uint64", []MaxValidity{math.MaxUint64}, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cs := macaroon.NewCaveatSet()
+			for _, limit := range tc.limits {
+				cs.Caveats = append(cs.Caveats, &limit)
+			}
+			got, ok := GetMaxValidity(cs)
+			assert.Equal(t, tc.want, got)
+			assert.Equal(t, tc.present, ok)
+		})
+	}
+}
+
 func ptr[T any](t T) *T {
 	return &t
 }
