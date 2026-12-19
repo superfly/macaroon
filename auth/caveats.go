@@ -169,6 +169,8 @@ func (c *MaxValidity) Prohibits(a macaroon.Access) error {
 	switch aa, isAuthAccess := a.(*DischargeRequest); {
 	case !isAuthAccess:
 		return macaroon.ErrInvalidAccess
+	case *c > MaxValidity(math.MaxInt64/time.Second):
+		return fmt.Errorf("%w: MaxValidity of %d seconds overflows time.Duration", macaroon.ErrBadCaveat, *c)
 	case aa.Expiry.Sub(aa.Now()) > c.duration():
 		return fmt.Errorf(
 			"%w: %v exceeds max validity window (%v)",
