@@ -86,9 +86,8 @@ type GitHubAuth struct {
 }
 
 // WorkOSAuth is a single sign-on through WorkOS: the WorkOS profile's
-// organization, its own id (prof_...) and its email.
+// organization and its own id (prof_...).
 type WorkOSAuth struct {
 	OrganizationID string
 	ProfileID      string
-	Email          string
 }
