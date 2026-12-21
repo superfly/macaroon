@@ -204,32 +204,37 @@ func (c *MaxValidity) Name() string                    { return "MaxValidity" }
 
 // Implements macaroon.Caveat
 func (c *MaxValidity) Prohibits(a macaroon.Access) error {
-	switch aa, isAuthAccess := a.(*DischargeRequest); {
-	case !isAuthAccess:
+	aa, ok := a.(*DischargeRequest)
+	if !ok {
 		return macaroon.ErrInvalidAccess
-	case aa.Expiry.Sub(aa.Now()) > c.duration():
-		return fmt.Errorf(
-			"%w: %v exceeds max validity window (%v)",
-			macaroon.ErrUnauthorized,
-			aa.Expiry.Sub(aa.Now()),
-			c.duration(),
-		)
-	default:
-		return nil
 	}
+	limit, ok := c.duration()
+	if !ok {
+		return fmt.Errorf("%w: MaxValidity of %d seconds overflows time.Duration", macaroon.ErrBadCaveat, *c)
+	}
+	if window := aa.Expiry.Sub(aa.Now()); window > limit {
+		return fmt.Errorf("%w: %v exceeds max validity window (%v)", macaroon.ErrUnauthorized, window, limit)
+	}
+	return nil
 }
 
-func (c *MaxValidity) duration() time.Duration {
-	return time.Duration(*c) * time.Second
+func (c *MaxValidity) duration() (time.Duration, bool) {
+	if *c > MaxValidity(math.MaxInt64/time.Second) {
+		return 0, false
+	}
+	return time.Duration(*c) * time.Second, true
 }
 
+// GetMaxValidity returns the shortest validity window and whether a limit is present.
+// An overflowing limit yields (0, true). Validate the request before issuing a discharge.
 func GetMaxValidity(cs *macaroon.CaveatSet) (time.Duration, bool) {
 	max := time.Duration(math.MaxInt64)
-
 	for _, cav := range macaroon.GetCaveats[*MaxValidity](cs) {
-		if cavDur := cav.duration(); max > cavDur {
-			max = cavDur
+		d, ok := cav.duration()
+		if !ok {
+			return 0, true
 		}
+		max = min(max, d)
 	}
 
 	return max, max != time.Duration(math.MaxInt64)
