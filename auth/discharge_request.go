@@ -61,7 +61,9 @@ func (a *DischargeRequest) GitHubOrgIDs() []uint64 {
 func (a *DischargeRequest) WorkOSOrganizationIDs() []string {
 	m := map[string]struct{}{}
 	for _, w := range a.WorkOS {
-		m[w.OrganizationID] = struct{}{}
+		if w != nil {
+			m[w.OrganizationID] = struct{}{}
+		}
 	}
 	return maps.Keys(m)
 }

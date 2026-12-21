@@ -63,6 +63,7 @@ func TestConfineWorkOSOrganization(t *testing.T) {
 	// discharge service can tell which sign-in to ask for.
 	for _, dr := range []*DischargeRequest{
 		signedIn("org_456"),
+		{WorkOS: []*WorkOSAuth{nil}},
 		{Google: []*GoogleAuth{{HD: "org_123"}}},
 	} {
 		err := cav.Prohibits(dr)
