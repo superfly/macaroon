@@ -59,6 +59,9 @@ func TestConfineWorkOSOrganization(t *testing.T) {
 
 	assert.NoError(t, cav.Prohibits(signedIn("org_456", "org_123")))
 
+	// Only a discharge request can satisfy it.
+	assert.True(t, errors.Is(cav.Prohibits(nil), macaroon.ErrInvalidAccess))
+
 	// Signed in elsewhere, or not through WorkOS: the error is the caveat, so the
 	// discharge service can tell which sign-in to ask for.
 	for _, dr := range []*DischargeRequest{
