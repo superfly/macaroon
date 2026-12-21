@@ -430,6 +430,7 @@ type DischargeRequest struct {
     Flyio  []*FlyioAuth
     Google []*GoogleAuth
     GitHub []*GitHubAuth
+    WorkOS []*WorkOSAuth
     Expiry time.Time
 }
 ```
@@ -484,6 +485,18 @@ The ConfineGitHubOrg Caveat requires that the user has used OAuth to authenticat
   {
     "type": "ConfineGitHubOrg",
     "body": 1234
+  },
+```
+
+### ConfineWorkOSOrganization Caveat
+
+The ConfineWorkOSOrganization Caveat requires that the user has signed in through the identity provider of
+a specific WorkOS organization, given by its WorkOS ID. A Caveat with an empty ID is never satisfied.
+
+```
+  {
+    "type": "ConfineWorkOSOrganization",
+    "body": "org_01HXYZ"
   },
 ```
 
