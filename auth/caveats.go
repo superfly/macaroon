@@ -176,7 +176,7 @@ func (c *ConfineWorkOSOrganization) Prohibits(a macaroon.Access) error {
 	switch dr, isDR := a.(*DischargeRequest); {
 	case !isDR:
 		return macaroon.ErrInvalidAccess
-	case *c == "":
+	case c == nil || *c == "":
 		// Every sign-in through WorkOS is through some organization, so a
 		// caveat that names none must never match one recorded without it.
 		return fmt.Errorf("%w: names no WorkOS organization", macaroon.ErrBadCaveat)
