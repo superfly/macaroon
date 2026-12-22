@@ -18,6 +18,7 @@ func TestCaveatSerialization(t *testing.T) {
 		RequireOrganization(123),
 		RequireGoogleHD("123"),
 		RequireGitHubOrg(123),
+		RequireWorkOSOrganization("org_123"),
 		ptr(MaxValidity(60)),
 		ptr(FlyioUserID(123)),
 		ptr(GitHubUserID(123)),
@@ -41,6 +42,43 @@ func TestCaveatSerialization(t *testing.T) {
 	cs2, err = macaroon.DecodeCaveats(b)
 	assert.NoError(t, err)
 	assert.Equal(t, cs, cs2)
+}
+
+func TestConfineWorkOSOrganization(t *testing.T) {
+	// web writes this caveat by number, so the number is part of the wire format.
+	assert.Equal(t, macaroon.CaveatType(33), CavConfineWorkOSOrganization)
+
+	cav := RequireWorkOSOrganization("org_123")
+	signedIn := func(orgIDs ...string) *DischargeRequest {
+		dr := &DischargeRequest{}
+		for _, id := range orgIDs {
+			dr.WorkOS = append(dr.WorkOS, &WorkOSAuth{OrganizationID: id})
+		}
+		return dr
+	}
+
+	assert.NoError(t, cav.Prohibits(signedIn("org_456", "org_123")))
+
+	// Only a discharge request can satisfy it.
+	assert.True(t, errors.Is(cav.Prohibits(nil), macaroon.ErrInvalidAccess))
+
+	// Signed in elsewhere, or not through WorkOS: the error is the caveat, so the
+	// discharge service can tell which sign-in to ask for.
+	for _, dr := range []*DischargeRequest{
+		signedIn("org_456"),
+		{WorkOS: []*WorkOSAuth{nil}},
+		{Google: []*GoogleAuth{{HD: "org_123"}}},
+	} {
+		err := cav.Prohibits(dr)
+		var got *ConfineWorkOSOrganization
+		assert.True(t, errors.As(err, &got))
+		assert.Equal(t, cav, got)
+	}
+
+	// A caveat naming no organization matches no sign-in, even one recorded
+	// without an organization.
+	assert.True(t, errors.Is(RequireWorkOSOrganization("").Prohibits(signedIn("")), macaroon.ErrBadCaveat))
+	assert.True(t, errors.Is((*ConfineWorkOSOrganization)(nil).Prohibits(signedIn("org_123")), macaroon.ErrBadCaveat))
 }
 
 func TestMaxValidityProhibits(t *testing.T) {
